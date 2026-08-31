@@ -1,0 +1,163 @@
+from abc import ABC, abstractmethod
+from typing import List
+
+
+# ---------------------------------------------------------
+# 1. CLASE ABSTRACTA / INTERFAZ: CLIENTE
+# ---------------------------------------------------------
+class Cliente(ABC):
+
+    def __init__(self, id_cliente: str, nombre: str):
+        self._id_cliente = id_cliente
+        self._nombre = nombre
+
+    def get_id(self) -> str:
+        return self._id_cliente
+
+    def get_nombre(self) -> str:
+        return self._nombre
+
+    @abstractmethod
+    def calcularDescuento(self, total_compra: float) -> float:
+        """Método abstracto que será sobrescrito por las subclases (Polimorfismo)."""
+        pass
+
+
+# ---------------------------------------------------------
+# 2. SUBCLASES DE CLIENTE (HERENCIA Y SOBRESCRITURA)
+# ---------------------------------------------------------
+class ClienteMayorista(Cliente):
+
+    def __init__(
+        self,
+        id_cliente: str,
+        nombre: str,
+        porcentaje_descuento: float = 0.20,
+    ):
+        super().__init__(id_cliente, nombre)
+        self._porcentaje_descuento = porcentaje_descuento
+
+    def calcularDescuento(self, total_compra: float) -> float:
+        # Aplica un 20% de descuento directo
+        return total_compra * self._porcentaje_descuento
+
+
+class ClienteMinorista(Cliente):
+
+    def __init__(
+        self,
+        id_cliente: str,
+        nombre: str,
+        porcentaje_descuento: float = 0.05,
+    ):
+        super().__init__(id_cliente, nombre)
+        self._porcentaje_descuento = porcentaje_descuento
+
+    def calcularDescuento(self, total_compra: float) -> float:
+        # Aplica 5% de descuento solo si la compra supera $100
+        if total_compra > 100.0:
+            return total_compra * self._porcentaje_descuento
+        return 0.0
+
+
+# ---------------------------------------------------------
+# 3. CLASE PRODUCTO (Del diagrama inicial)
+# ---------------------------------------------------------
+class Producto:
+
+    def __init__(
+        self, id_producto: str, nombre: str, precio_base: float, stock: int
+    ):
+        self._id_producto = id_producto
+        self._nombre = nombre
+        self._precio_base = precio_base
+        self._stock = stock
+
+    def get_id(self) -> str:
+        return self._id_producto
+
+    def get_nombre(self) -> str:
+        return self._nombre
+
+    def get_precio_base(self) -> float:
+        return self._precio_base
+
+    def get_stock(self) -> int:
+        return self._stock
+
+    def set_stock(self, nuevo_stock: int):
+        self._stock = nuevo_stock
+
+    def calcular_valor_inventario(self) -> float:
+        return self._precio_base * self._stock
+
+
+# ---------------------------------------------------------
+# 4. CLASE VENTA (INTEGRACIÓN / COMPOSICIÓN)
+# ---------------------------------------------------------
+class Venta:
+
+    def __init__(self, id_venta: str, cliente: Cliente):
+        self._id_venta = id_venta
+        self._cliente = cliente  # Abstracción / Polimorfismo
+        self._productos: List[Producto] = []
+
+    def agregar_producto(self, producto: Producto):
+        self._productos.append(producto)
+
+    def calcular_subtotal(self) -> float:
+        return sum(p.get_precio_base() for p in self._productos)
+
+    def calcular_total_final(self) -> float:
+        subtotal = self.calcular_subtotal()
+        # Polimorfismo en acción: llama a la implementación específica de calcularDescuento
+        descuento = self._cliente.calcularDescuento(subtotal)
+        return subtotal - descuento
+
+    def mostrar_factura(self):
+        subtotal = self.calcular_subtotal()
+        descuento = self._cliente.calcularDescuento(subtotal)
+        total = subtotal - descuento
+
+        print(f"=== FACTURA {self._id_venta} ===")
+        print(
+            f"Cliente: {self._cliente.get_nombre()} ({self._cliente.__class__.__name__})"
+        )
+        print("Productos:")
+        for p in self._productos:
+            print(f" - {p.get_nombre()}: ${p.get_precio_base():.2f}")
+        print(f"Subtotal: ${subtotal:.2f}")
+        print(f"Descuento Aplicado: ${descuento:.2f}")
+        print(f"Total a Pagar: ${total:.2f}\n")
+
+
+# ---------------------------------------------------------
+# 5. DEMOSTRACIÓN Y CASOS DE PRUEBA (Puntos 5 y 7)
+# ---------------------------------------------------------
+if __name__ == "__main__":
+    # Productos de prueba
+    p1 = Producto("P01", "Laptop", 800.0, 10)
+    p2 = Producto("P02", "Mouse", 25.0, 50)
+
+    # Instanciación de diferentes tipos de clientes
+    mayorista = ClienteMayorista("M01", "Comercializadora Alfa")
+    minorista_grande = ClienteMinorista("C01", "Juan Pérez")
+    minorista_pequeno = ClienteMinorista("C02", "Ana Gómez")
+
+    # Venta 1: Mayorista comprando una Laptop ($800)
+    v1 = Venta("V001", mayorista)
+    v1.agregar_producto(p1)
+
+    # Venta 2: Minorista comprando una Laptop ($800) -> Supera $100
+    v2 = Venta("V002", minorista_grande)
+    v2.agregar_producto(p1)
+
+    # Venta 3: Minorista comprando solo un Mouse ($25) -> No supera $100
+    v3 = Venta("V003", minorista_pequeno)
+    v3.agregar_producto(p2)
+
+    # Procesar ventas (Demostración de Polimorfismo)
+    print("--- PRUEBAS DE FUNCIONAMIENTO ---\n")
+    v1.mostrar_factura()
+    v2.mostrar_factura()
+    v3.mostrar_factura()
